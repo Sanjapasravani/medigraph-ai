@@ -1,0 +1,27 @@
+databases:
+  - name: medigraph-db
+    plan: free
+services:
+  - type: web
+    name: medigraph-ai
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DATABASE_URL
+        fromDatabase: {name: medigraph-db, property: connectionString}
+      - key: JWT_SECRET
+        generateValue: true
+      - {key: LLM_BASE_URL, value: "https://generativelanguage.googleapis.com/v1beta/openai/"}
+      - {key: LLM_MODEL, value: gemini-3.8-flash}
+      - {key: EMBED_MODEL, value: gemini-embedding-001}
+      - {key: LLM_API_KEY, sync: false}
+      - {key: NEO4J_URI, sync: false}
+      - {key: NEO4J_USER, sync: false}
+      - {key: NEO4J_PASSWORD, sync: false}
+      - {key: ADMIN_EMAIL, sync: false}
