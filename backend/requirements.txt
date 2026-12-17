@@ -12,3 +12,4 @@ neo4j
 chromadb
 google-generativeai
 openai
+psycopg[binary]
