@@ -29,13 +29,13 @@ def llm_json(system, user):
 def redact(t):  # basic only: does NOT detect names or record numbers reliably
     return re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+|\+?\d[\d -]{8,}\d", "[redacted]", t)
 
-def cypher(q, **p):
+def cypher(statement, **p):
     global _driver
     if not os.getenv("NEO4J_PASSWORD"):
         raise RuntimeError("Neo4j is not configured")
     _driver = _driver or GraphDatabase.driver(os.environ["NEO4J_URI"],
         auth=(os.getenv("NEO4J_USER", "neo4j"), os.environ["NEO4J_PASSWORD"]))
-    return [r.data() for r in _driver.execute_query(q, p).records]
+    return [r.data() for r in _driver.execute_query(stament, p).records]
 
 def add_triples(doc_id, triples):
     for t in triples:
