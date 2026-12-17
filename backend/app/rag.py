@@ -35,7 +35,7 @@ def cypher(statement, **p):
         raise RuntimeError("Neo4j is not configured")
     _driver = _driver or GraphDatabase.driver(os.environ["NEO4J_URI"],
         auth=(os.getenv("NEO4J_USER", "neo4j"), os.environ["NEO4J_PASSWORD"]))
-    return [r.data() for r in _driver.execute_query(stament, p).records]
+    return [r.data() for r in _driver.execute_query(statement, p).records]
 
 def add_triples(doc_id, triples):
     for t in triples:
