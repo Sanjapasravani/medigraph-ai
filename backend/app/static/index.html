@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MediGraph AI</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.9/standalone/umd/vis-network.min.js"></script>
+<style>
+:root{--bg:#f4f7fa;--card:#fff;--ink:#10243a;--line:#dce5ee;--blue:#1261a6;--teal:#0f8b8d}
+.dark{--bg:#0d1722;--card:#152332;--ink:#e6eef6;--line:#26394d;--blue:#3b8fd6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line);align-items:center}nav b{margin-right:auto;color:var(--blue)}
+main{max-width:980px;margin:auto;padding:20px}h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.1;max-width:16ch}
+button{background:var(--blue);color:#be9d9d;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}nav button{background:none;color:var(--ink)}
+input,select,textarea{width:100%;padding:10px;margin:5px 0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit;font:inherit}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:10px 0;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.big{font-size:2rem;color:var(--teal)}
+.pre{white-space:pre-wrap}#net{height:65vh;background:var(--card);border:1px solid var(--line);border-radius:12px}
+</style><nav></nav><main></main><script>
+const $=s=>document.querySelector(s),M=$('main');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+let tok=sessionStorage.t,user,cid;
+async function api(p,o={}){const h={};if(tok)h.Authorization='Bearer '+tok;
+ if(o.json){h['Content-Type']='application/json';o.body=JSON.stringify(o.json);o.method='POST'}
+ const r=await fetch('/api'+p,{...o,headers:h}),d=await r.json().catch(()=>({}));
+ if(!r.ok){if(r.status==401&&user)logout();throw Error(typeof d.detail=='string'?d.detail:'Check your input (password needs 8+ characters)')}return d}
+const card=h=>`<div class="card">${h}</div>`;
+const on=(s,f)=>$(s).onclick=()=>f().catch(e=>alert(e.message));
+function nav(){const v=user?['Dashboard','Assistant','Graph','Documents','History',...(user.role=='Administrator'?['Admin']:[])]:['Home','Login'];
+ $('nav').innerHTML='<b>MediGraph AI</b>'+v.map(x=>`<button data-v="${x}">${x}</button>`).join('')+'<button data-v="Theme">Theme</button>'+(user?'<button data-v="Logout">Logout</button>':'');
+ $('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.v))}
+function logout(){tok=user=cid=null;sessionStorage.removeItem('t');nav();go('Home')}
+function go(v){if(v=='Theme')return document.body.classList.toggle('dark');if(v=='Logout')return logout();
+ M.innerHTML='<p>Loading…</p>';pages[v]().catch(e=>M.innerHTML=card(esc(e.message)))}
+const evid=list=>list.length?list.map(e=>card(`<b>${esc(e.label)} · ${e.kind=='graph'?'Graph relationship':'Passage'} · ${esc(e.stance)}</b><p>${esc(e.passage)}</p><small>${esc(e.citation)}${e.relevance_score!=null?' · retrieval relevance (not clinical confidence): '+e.relevance_score:''}</small>`)).join(''):card('No evidence was retrieved.');
+const result=q=>card(`<b>${esc(q.question)}</b><p><b>${esc(q.status)}</b></p><div class="pre">${esc(q.answer)}</div>${q.unsupported?.length?`<p>Removed as unsupported: ${esc(q.unsupported.join(' | '))}</p>`:''}<button data-q="${q.id}">View evidence</button><div></div>`);
+const bind=el=>el.querySelectorAll('[data-q]').forEach(b=>b.onclick=async()=>{try{b.nextElementSibling.innerHTML=evid(await api('/evidence/'+b.dataset.q))}catch(e){alert(e.message)}});
+const pages={
+async Home(){M.innerHTML=`<h1>Intelligent Medical Insights, Powered by Knowledge Graphs.</h1><p>Explore connected medical knowledge and evidence-grounded AI insights with MediGraph AI.</p><button id="a">Explore MediGraph</button> <button id="b">Get Started</button>
+<svg viewBox="0 0 420 150" style="width:100%;max-width:520px;display:block" fill="var(--ink)" font-size="12"><path d="M70 40L210 110L350 40Z" fill="none" stroke="var(--teal)" stroke-width="2" stroke-dasharray="6"><animate attributeName="stroke-dashoffset" from="24" to="0" dur="2s" repeatCount="indefinite"/></path><circle cx="70" cy="40" r="9"/><circle cx="210" cy="110" r="9"/><circle cx="350" cy="40" r="9"/><text x="40" y="22">Diabetes</text><text x="145" y="140">Cardiovascular disease</text><text x="315" y="22">Hypertension</text></svg>
+<h2>How GraphRAG works</h2>${card('Your question is matched to entities in a Neo4j graph and to passages in a ChromaDB index. The model answers only from that evidence, then each claim is checked against its citation.')}
+<h2>Features</h2>${card('Cited answers, evidence review, graph explorer, document upload and query history.')}<h2>Built with</h2>${card('FastAPI, PostgreSQL, Neo4j, ChromaDB and an OpenAI-compatible LLM API.')}<h2>Privacy</h2>${card('Do not enter patient-identifiable information. Text is sent to an external AI provider.')}
+<footer><small>Research and education only. Not a diagnosis. Consult a qualified professional.</small></footer>`;$('#a').onclick=$('#b').onclick=()=>go(user?'Dashboard':'Login')},
+async Login(){M.innerHTML=card(`<h2>Log in or register</h2><input id="n" placeholder="Name (to register)"><input id="e" type="email" placeholder="Email"><input id="p" type="password" placeholder="Password, 8+ characters"><select id="r"><option>Student<option>Researcher<option>Healthcare Professional</select><button id="l">Log in</button> <button id="g">Register</button><p><small>Forgot your password? Contact your administrator.</small></p>`);
+ const auth=async p=>{const b={email:$('#e').value,password:$('#p').value};if(p=='register')Object.assign(b,{name:$('#n').value,role:$('#r').value});tok=(await api('/auth/'+p,{json:b})).token;sessionStorage.t=tok;user=await api('/auth/me');nav();go('Dashboard')};
+ on('#l',()=>auth('login'));on('#g',()=>auth('register'))},
+async Dashboard(){const [s,h,d]=await Promise.all([api('/dashboard/stats'),api('/health'),api('/documents')]);
+ M.innerHTML=`<h2>Welcome, ${esc(user.name)}</h2><div class="grid">${[['Documents',s.documents],['Graph nodes',s.nodes],['Relationships',s.relationships],['Your queries',s.queries]].map(([a,b])=>card(`${a}<div class="big">${b??'n/a'}</div>`)).join('')}</div>
+ ${card(`<b>System status</b><br>Neo4j: ${h.neo4j} · LLM: ${h.llm} · Indexed chunks: ${h.vector_chunks}`)}
+ ${card('<b>Queries by evidence status</b>'+(Object.entries(s.by_status).map(([k,v])=>`<div>${esc(k)} (${v})<meter max="${s.queries}" value="${v}" style="width:100%"></meter></div>`).join('')||'<p>Ask a question to see analytics.</p>'))}
+ ${card('<b>Recent queries</b>'+s.recent.map(q=>`<div>${esc(q.question)}</div>`).join(''))}${card('<b>Recent documents</b>'+d.slice(0,5).map(x=>`<div>${esc(x.filename)}</div>`).join(''))}`},
+async Assistant(){M.innerHTML=`<h2>Medical assistant</h2><div id="log"></div><textarea id="q" placeholder="What is the relationship between diabetes and cardiovascular disease?"></textarea><button id="s">Ask</button> <button id="new">New chat</button>`;
+ on('#new',async()=>{cid=null;go('Assistant')});
+ on('#s',async()=>{const b=$('#s');b.disabled=true;b.textContent='Checking evidence…';try{const r=await api('/chat/ask',{json:{question:$('#q').value,conversation_id:cid}});cid=r.conversation_id;const d=document.createElement('div');d.innerHTML=result(r);bind(d);$('#log').append(d);$('#q').value=''}finally{b.disabled=false;b.textContent='Ask'}})},
+async History(){M.innerHTML='<h2>History</h2><input id="f" placeholder="Search questions, then press Enter"><div id="l"></div>';
+ const load=async()=>{const h=await api('/chat/history?search='+encodeURIComponent($('#f').value));$('#l').innerHTML=h.map(q=>`<small>${new Date(q.created_at).toLocaleString()} <button data-c="${q.conversation_id}">Continue chat</button></small>`+result(q)).join('')||card('No questions yet.');bind($('#l'));$('#l').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cid=b.dataset.c;go('Assistant')})};$('#f').onchange=load;await load()},
+async Documents(){M.innerHTML=`<h2>Documents</h2>${card('<input type="file" id="f" accept=".pdf,.txt,.docx"><button id="u">Upload</button><p><small>Up to 5 MB. No patient data.</small></p>')}<input id="s" placeholder="Search, then press Enter"><button id="r">Refresh status</button><div id="l"></div>`;
+ const load=async()=>{const d=await api('/documents?search='+encodeURIComponent($('#s').value));$('#l').innerHTML=d.map(x=>card(`<b>${esc(x.filename)}</b> · ${esc(x.processing_status)}<br><small>Entities: ${esc((x.entities||[]).join(', ')||'none')}</small><br><button data-p="${x.id}">Preview</button>${x.uploaded_by?` <button data-d="${x.id}">Delete</button>`:''}<div class="pre"></div>`)).join('')||card('No documents found.');
+  $('#l').querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>b.parentNode.lastElementChild.textContent=(await api('/documents/'+b.dataset.p)).text);
+  $('#l').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(confirm('Delete this document?')){try{await api('/documents/'+b.dataset.d,{method:'DELETE'});await load()}catch(e){alert(e.message)}}})};
+ on('#u',async()=>{const f=new FormData();if(!$('#f').files[0])throw Error('Choose a file');f.append('file',$('#f').files[0]);await api('/documents/upload',{method:'POST',body:f});await load()});on('#r',load);$('#s').onchange=load;await load()},
+async Graph(){M.innerHTML='<h2>Knowledge graph</h2><input id="s" placeholder="Search entity, then press Enter"><select id="t"></select><div id="net"></div><div id="i"></div>';
+ let E=await api('/graph/explore');const types=()=>$('#t').innerHTML='<option value="">All relationships</option>'+[...new Set(E.map(e=>e.relation))].map(x=>`<option>${esc(x)}`).join('');
+ const draw=()=>{const L=E.filter(e=>!$('#t').value||e.relation==$('#t').value),N={},col={Disease:'#8fc3ee',Symptom:'#f4d58d',Medication:'#9ed9c6',RiskFactor:'#f2b0a5'};
+  L.forEach(e=>{N[e.source]={id:e.source,label:e.source_name,color:col[e.source_type]};N[e.target]={id:e.target,label:e.target_name,color:col[e.target_type]}});
+  const net=new vis.Network($('#net'),{nodes:Object.values(N),edges:L.map(e=>({from:e.source,to:e.target,label:e.relation,arrows:'to'}))},{nodes:{shape:'box'}});
+  net.on('selectNode',async p=>{const r=await api('/graph/entity/'+encodeURIComponent(p.nodes[0]));$('#i').innerHTML=card(`<b>${esc(N[p.nodes[0]].label)}</b>`+r.map(e=>`<p>${esc(e.source_name)} ${esc(e.relation)} ${esc(e.target_name)}. ${esc(e.description)}</p>`).join(''))})};
+ $('#t').onchange=draw;$('#s').onchange=async()=>{E=await api($('#s').value?'/graph/search?q='+encodeURIComponent($('#s').value):'/graph/explore');types();draw()};types();draw()},
+async Admin(){const a=await api('/admin');M.innerHTML=`<h2>Admin</h2>${card(`Users: ${a.users.length} · Documents: ${a.documents.length} · Queries: ${a.queries}`)}`+a.users.map(u=>card(`${esc(u.name)} · ${esc(u.email)} · ${esc(u.role)} <button data-u="${u.id}">Delete user</button>`)).join('')+card('<b>Documents</b>'+a.documents.map(d=>`<div>${esc(d.filename)}: ${esc(d.processing_status)}</div>`).join(''))+card('<b>Recent errors</b><div class="pre">'+esc(a.errors.join('\n')||'None')+'</div>');
+ M.querySelectorAll('[data-u]').forEach(b=>b.onclick=async()=>{if(confirm('Delete user?')){try{await api('/admin/users/'+b.dataset.u,{method:'DELETE'});go('Admin')}catch(e){alert(e.message)}}})}
+};
+(async()=>{if(tok)try{user=await api('/auth/me')}catch{tok=null}nav();go(user?'Dashboard':'Home')})();
+</script></html>
