@@ -11,7 +11,7 @@ vectors = chromadb.EphemeralClient().get_or_create_collection("chunks", metadata
 _driver = None
 
 def client():
-    return OpenAI(api_key=os.environ["LLM_API_KEY"], base_url=os.getenv("LLM_BASE_URL") or None, timeout=60)
+    return OpenAI(api_key=os.environ["LLM_API_KEY"], base_url=os.getenv("LLM_BASE_URL") or None, timeout=180)
 
 def embed(texts):
     out = []
