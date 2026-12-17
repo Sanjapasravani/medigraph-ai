@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg2-binary
+bcrypt
+PyJWT
+python-multipart
+pydantic[email]
+pypdf
+python-docx
+neo4j
+chromadb
+google-generativeai
+openai
